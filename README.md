@@ -19,7 +19,7 @@ A lightweight, privacy-first **Chrome Manifest V3** extension that intercepts ou
 
 <br/>
 
-[Overview](#-overview) • [Screenshots](#-screenshots) • [Supported Providers](#-supported-webmail-providers) • [System Architecture](#-system-architecture) • [Key Highlights](#-key-highlights) • [Feature Deep Dive](#-feature-deep-dive) • [Installation & Quickstart](#-installation--quickstart) • [Permissions & Privacy](#-permissions--privacy-guarantee) • [Project Structure](#-project-structure) • [Connect & Author](#-connect--author)
+[Overview](#-overview) • [Live Visual Previews](#-live-visual-previews) • [Supported Providers](#-supported-webmail-providers) • [System Architecture](#-system-architecture) • [Key Highlights](#-key-highlights) • [Feature Deep Dive](#-feature-deep-dive) • [Installation & Quickstart](#-installation--quickstart) • [Permissions & Privacy](#-permissions--privacy-guarantee) • [Project Structure](#-project-structure) • [Connect & Author](#-connect--author)
 
 ---
 
@@ -37,16 +37,47 @@ Built-in webmail "Undo Send" features are inconsistent across providers — capp
 
 ---
 
-## 📸 Screenshots
+## 🖥️ Live Visual Previews
 
-### Toolbar Settings Popup
-<img src="screenshots/popup-settings.png" alt="MAILDO Settings Popup" width="320" />
+### 1. Pre-Network Interception & Instant Undo Flow (Gmail)
+When you click **Send** or press `Ctrl/Cmd + Enter`, MAILDO dims the native Send button, holds dispatch locally in the browser, and renders an isolated Shadow DOM countdown card — letting you cancel cleanly without ever losing your open draft:
 
-### Interactive Countdown Toast in Gmail (`Undo Send` · `+10s` · `Send Now`)
-<img src="screenshots/countdown-toast.png" alt="MAILDO Countdown Toast in Gmail" width="640" />
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="screenshots/countdown-toast.png" alt="MAILDO Interactive Countdown Toast in Gmail" width="100%" />
+      <br/>
+      <sub><strong>1. Intercepted & Queued</strong> — Native Send button dimmed while the Shadow DOM toast displays subject metadata, live countdown (<code>59s</code>), progress bar, and <code>↩ Undo Send</code> · <code>+10s</code> · <code>Send Now</code> actions.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="screenshots/undo-confirmation.png" alt="MAILDO Send Cancelled Confirmation in Gmail" width="100%" />
+      <br/>
+      <sub><strong>2. Send Cancelled</strong> — Clicking <code>↩ Undo Send</code> immediately aborts dispatch, restores the Send button, refocuses your draft editor, and confirms <em>"Send cancelled — your draft is still open."</em></sub>
+    </td>
+  </tr>
+</table>
 
-### Send Cancelled Confirmation
-<img src="screenshots/undo-confirmation.png" alt="MAILDO Send Cancelled Confirmation" width="640" />
+<br/>
+
+### 2. Toolbar Control Center & Live Delay Badge
+
+<table>
+  <tr>
+    <td width="340" align="center">
+      <img src="screenshots/popup-settings.png" alt="MAILDO Toolbar Settings Popup & Live 60s Badge" width="310" />
+    </td>
+    <td valign="top">
+      <h4>⚡ Real-Time Extension Controls</h4>
+      <ul>
+        <li><strong>Live Toolbar Badge</strong>: Displays your active undo buffer directly on the Chrome extension icon (e.g. <code>60s</code> in blue, or <code>OFF</code> when paused).</li>
+        <li><strong>Precision Delay Dial</strong>: Pick 1-click presets (<code>5s</code>, <code>10s</code>, <code>15s</code>, <code>30s</code>, <code>60s</code>) or slide smoothly anywhere from <code>3s</code> to <code>120s</code>.</li>
+        <li><strong>Per-Provider Switches</strong>: Independently toggle protection for <strong>Gmail</strong>, <strong>Outlook Web</strong>, <strong>Yahoo Mail</strong>, and <strong>Proton Mail</strong>.</li>
+        <li><strong>Safety Guards</strong>: Toggle <code>Ctrl/Cmd + Enter</code> keyboard interception and accidental tab-close warnings while emails are queued.</li>
+        <li><strong>Local Telemetry</strong>: Track lifetime <strong>Mails Undone</strong> vs. <strong>Mails Sent</strong> with 1-click counter reset — synced live with zero page reloads.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
