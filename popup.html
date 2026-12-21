@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAILDO Settings</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="MAILDO" class="logo" />
+        <div>
+          <h1>MAILDO</h1>
+          <p class="subtitle">Undo Send for Webmail</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable or disable MAILDO">
+        <input type="checkbox" id="enabledToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <main id="controlsArea">
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Undo Delay</span>
+          <span class="delay-badge" id="delayValue">10s</span>
+        </div>
+
+        <div class="presets" id="presetGroup">
+          <button type="button" class="chip" data-delay="5">5s</button>
+          <button type="button" class="chip" data-delay="10">10s</button>
+          <button type="button" class="chip" data-delay="15">15s</button>
+          <button type="button" class="chip" data-delay="30">30s</button>
+          <button type="button" class="chip" data-delay="60">60s</button>
+        </div>
+
+        <div class="range-wrap">
+          <input type="range" id="delayRange" min="3" max="120" step="1" value="10" />
+          <div class="range-labels">
+            <span>3s</span>
+            <span>60s</span>
+            <span>120s</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Webmail Providers</span>
+        </div>
+        <div class="toggle-list">
+          <label class="row">
+            <span>Gmail</span>
+            <input type="checkbox" class="provider-toggle" data-provider="gmail" checked />
+          </label>
+          <label class="row">
+            <span>Outlook Web</span>
+            <input type="checkbox" class="provider-toggle" data-provider="outlook" checked />
+          </label>
+          <label class="row">
+            <span>Yahoo Mail</span>
+            <input type="checkbox" class="provider-toggle" data-provider="yahoo" checked />
+          </label>
+          <label class="row">
+            <span>Proton Mail</span>
+            <input type="checkbox" class="provider-toggle" data-provider="proton" checked />
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Safety Options</span>
+        </div>
+        <div class="toggle-list">
+          <label class="row">
+            <span>Intercept Ctrl/Cmd + Enter</span>
+            <input type="checkbox" id="shortcutToggle" checked />
+          </label>
+          <label class="row">
+            <span>Warn on tab close while queued</span>
+            <input type="checkbox" id="warnCloseToggle" checked />
+          </label>
+        </div>
+      </section>
+
+      <section class="stats-card">
+        <div class="stat">
+          <span class="stat-num" id="statUndone">0</span>
+          <span class="stat-label">Mails Undone</span>
+        </div>
+        <div class="divider"></div>
+        <div class="stat">
+          <span class="stat-num" id="statSent">0</span>
+          <span class="stat-label">Mails Sent</span>
+        </div>
+        <button type="button" class="reset-btn" id="resetStatsBtn" title="Reset counters">Reset</button>
+      </section>
+    </main>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
