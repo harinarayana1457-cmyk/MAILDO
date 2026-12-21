@@ -1,35 +1,202 @@
-# MAILDO — Undo Send Chrome Extension
+<div align="center">
 
-**MAILDO** is a Manifest V3 Chrome extension that intercepts outgoing emails across popular webmail clients and holds them for a customizable countdown delay so you can undo mistakes before the email ever leaves your browser.
+<img src="icons/icon128.png" alt="MAILDO Logo" width="92" />
 
-## Supported Webmail Clients
-- **Gmail** (`mail.google.com`)
-- **Outlook Web** (`outlook.live.com`, `outlook.office.com`, `outlook.office365.com`)
-- **Yahoo Mail** (`mail.yahoo.com`)
-- **Proton Mail** (`mail.proton.me`)
+# ✉️ MAILDO
+### *Universal Client-Side "Undo Send" Interceptor & Safety Buffer for Webmail*
 
-## Features
-- **Customizable Undo Delay**: Pick from presets (`5s`, `10s`, `15s`, `30s`, `60s`) or dial any delay from `3s` to `120s` (extending well beyond Gmail's built-in 30s limit).
-- **Interactive Countdown Toast**:
-  - **Undo Send**: Cancels sending immediately and keeps your compose draft open and focused.
-  - **+10s**: Adds 10 extra seconds if you need a moment to double-check an attachment or recipient.
-  - **Send Now**: Skips the remaining countdown and sends right away.
-- **Shortcut Protection**: Intercepts both Send button clicks and `Ctrl+Enter` / `Cmd+Enter` keyboard shortcuts.
-- **Tab-Close Guard**: Warns you before closing a tab while an email is still counting down.
-- **Per-Provider Controls & Stats**: Enable/disable per webmail provider and track how many emails MAILDO has saved.
+A lightweight, privacy-first **Chrome Manifest V3** extension that intercepts outgoing emails across **Gmail**, **Outlook Web / Microsoft 365**, **Yahoo Mail**, and **Proton Mail** *before* they ever leave your browser — holding dispatches inside an isolated Shadow DOM countdown queue (`3s`–`120s`) with 1-click **Undo**, **+10s** extension, **Send Now**, shortcut protection, and tab-close guards.
 
-## Installation (Load Unpacked in Chrome)
-1. Open Chrome and navigate to `chrome://extensions`.
-2. Turn on **Developer mode** (toggle in the top-right corner).
-3. Click **Load unpacked**.
-4. Select this folder (`mailundo`).
-5. Pin **MAILDO** to your toolbar and open Gmail, Outlook, Yahoo Mail, or Proton Mail.
+---
 
-> **Tip**: If you already had Gmail or Outlook open before installing, refresh that tab once so the content script attaches.
+[![Chrome MV3](https://img.shields.io/badge/Chrome%20Extension-Manifest%20V3-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white)](manifest.json)
+[![JavaScript ES2022](https://img.shields.io/badge/JavaScript-Vanilla%20ES2022-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](content.js)
+[![Delay Range](https://img.shields.io/badge/Undo%20Window-3s%20to%20120s-EF4444?style=for-the-badge)](#-key-highlights)
+[![Shadow DOM](https://img.shields.io/badge/UI%20Isolation-Shadow%20DOM%20Toast-3B82F6?style=for-the-badge)](#3-isolated-shadow-dom-countdown-toast-ui)
+[![Providers](https://img.shields.io/badge/Webmail-Gmail%20%7C%20Outlook%20%7C%20Yahoo%20%7C%20Proton-0EA5E9?style=for-the-badge)](#-supported-webmail-providers)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Client--Side-22C55E?style=for-the-badge)](#-permissions--privacy-guarantee)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
-## Files
-- `manifest.json` — Manifest V3 extension configuration.
-- `background.js` — Service worker managing default settings, toolbar badge, and undo/sent counters.
-- `content.js` — Capture-phase send interceptor and Shadow DOM countdown toast UI.
-- `popup.html`, `popup.css`, `popup.js` — Extension toolbar settings popup.
-- `icons/` — Extension icons (`16`, `32`, `48`, `128` px).
+<br/>
+
+[Overview](#-overview) • [Supported Providers](#-supported-webmail-providers) • [System Architecture](#-system-architecture) • [Key Highlights](#-key-highlights) • [Feature Deep Dive](#-feature-deep-dive) • [Installation & Quickstart](#-installation--quickstart) • [Permissions & Privacy](#-permissions--privacy-guarantee) • [Project Structure](#-project-structure) • [Connect & Author](#-connect--author)
+
+---
+
+</div>
+
+<br/>
+
+## 📖 Overview
+
+Built-in webmail "Undo Send" features are inconsistent across providers — capped at 30 seconds in Gmail, buried or disabled by default in Outlook and Proton Mail, and easy to lose the moment you click elsewhere in the inbox. Worse, server-side delays transmit your draft payload immediately and rely on remote queue cancellation.
+
+**MAILDO** enforces a universal, **pre-network safety gate** right inside the browser DOM:
+- By capturing click, pointer, and keyboard (`Ctrl+Enter` / `Cmd+Enter`) send triggers in the **DOM capture phase**, MAILDO halts dispatch *before* the webmail application fires any network request.
+- Your original compose window stays open, intact, and editable — clicking **↩ Undo Send** cancels the timer and immediately returns cursor focus to your draft body so you can fix a missing attachment, typo, or wrong recipient in seconds.
+
+---
+
+## 🌐 Supported Webmail Providers
+
+| Provider | Matched Domains | Button & Split-Menu Detection | Keyboard Shortcut Guard | Metadata Preview (`To` & `Subject`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Gmail** | `mail.google.com` | Primary Send button (excludes *Schedule send* / *More send options*) | `Ctrl/Cmd + Enter` + Focused `Enter/Space` | ✅ Recipient chips + Subject box |
+| **Outlook Web & Microsoft 365** | `outlook.live.com`<br/>`outlook.office.com`<br/>`outlook.office365.com` | `ComposeSendButton` & `aria-label` (excludes schedule dropdowns) | `Ctrl/Cmd + Enter` + Focused `Enter/Space` | ✅ Persona pills + Subject input |
+| **Yahoo Mail** | `mail.yahoo.com` | `compose-send-button` & accessible Send triggers | `Ctrl/Cmd + Enter` + Focused `Enter/Space` | ✅ Recipient pills + Subject input |
+| **Proton Mail** | `mail.proton.me` | `composer:send-button` & composer Send controls | `Ctrl/Cmd + Enter` + Focused `Enter/Space` | ✅ Address labels + Subject input |
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    subgraph ComposeSurface["Webmail Compose DOM (Gmail · Outlook · Yahoo · Proton)"]
+        CLICK["Pointer / Mouse Click<br/>(pointerdown · mousedown · click)"]
+        KEY["Keyboard Shortcut<br/>(Ctrl+Enter · Cmd+Enter · Focused Enter/Space)"]
+        BTN["Native Webmail Send Button"]
+    end
+
+    subgraph Interceptor["Capture-Phase Interceptor (content.js)"]
+        ADAPTER["Provider Adapter Registry<br/>(Host Detection · Compose Root · Metadata · Schedule Exclusion)"]
+        BYPASS{"In bypassButtons<br/>WeakSet?"}
+        BLOCK["blockEvent()<br/>(preventDefault + stopImmediatePropagation)"]
+        QUEUE["Pending Job Queue (pendingByButton Map)<br/>(80ms Deadline Ticker · Button Opacity State)"]
+        GUARD["beforeunload Tab-Close Guard<br/>(Warns if pendingByButton.size > 0)"]
+    end
+
+    subgraph ShadowUI["Isolated Shadow DOM Toast Stack (#mailundo-toast-host)"]
+        TOAST["Interactive Countdown Card<br/>(Recipients · Subject · Tabular Countdown · Progress Bar)"]
+        UNDO["↩ Undo Send<br/>(Cancel Timer + Refocus Draft Editor)"]
+        EXT["+10s<br/>(Extend Deadline +10,000ms)"]
+        NOW["Send Now / Timer 0s<br/>(Add to bypassButtons + Replay Pointer/Mouse Sequence)"]
+    end
+
+    subgraph ExtensionCore["Popup & MV3 Background Service Worker"]
+        POP["Toolbar Settings Popup (popup.html / popup.js)<br/>(Master Switch · 3s–120s Slider · Provider Toggles · Stats)"]
+        SW["Service Worker (background.js)<br/>(Dynamic Delay/OFF Badge · INCREMENT_STAT Handler)"]
+        STORE[("chrome.storage.local<br/>enabled · delaySeconds · providers · stats")]
+    end
+
+    CLICK & KEY -->|useCapture = true| ADAPTER
+    ADAPTER --> BYPASS
+    BYPASS -- "No (Intercept)" --> BLOCK --> QUEUE
+    BYPASS -- "Yes (Synthetic Dispatch)" --> BTN
+
+    QUEUE --> TOAST
+    QUEUE --> GUARD
+    TOAST --> UNDO & EXT & NOW
+    EXT --> QUEUE
+    NOW -->|dispatchRealSend()| BYPASS
+
+    POP <--> STORE
+    SW <--> STORE
+    STORE -->|storage.onChanged Live Sync| Interceptor
+    UNDO & NOW -->|INCREMENT_STAT| SW
+```
+
+---
+
+## ✨ Key Highlights
+
+- **⏱️ 3s to 120s Precision Undo Window**: Choose 1-click presets (`5s`, `10s`, `15s`, `30s`, `60s`) or dial any custom countdown up to **2 full minutes (`120s`)** — 4× longer than Gmail's native 30-second ceiling.
+- **🛑 True Pre-Network Interception**: Halts outgoing sends in the DOM capture phase before the webmail client initiates an API call, keeping your compose draft live in place.
+- **🎛️ Interactive 3-Action Shadow DOM Toast**:
+  - **↩ Undo Send**: Cancels dispatch immediately and restores cursor focus directly inside your compose editor.
+  - **+10s**: Adds 10 extra seconds mid-countdown whenever you need more time to verify an attachment or recipient list.
+  - **Send Now**: Skips the remaining timer and dispatches the email immediately.
+- **⌨️ Hotkey & Split-Button Intelligence**: Protects `Ctrl+Enter`, `Cmd+Enter`, and focused `Enter`/`Space` presses while intelligently ignoring *Schedule send* / *More send options* menus.
+- **🛡️ Accidental Tab-Close Protection**: Optional `beforeunload` guard warns you before closing or refreshing a browser tab while one or more emails are still counting down.
+- **📊 Per-Provider Toggles, Live Toolbar Badge & Stats**: Enable or pause MAILDO per webmail client, monitor your active delay (`10s` / `OFF`) right on the Chrome toolbar badge, and track lifetime **Mails Undone** vs. **Mails Sent**.
+
+---
+
+## 🔍 Feature Deep Dive
+
+### 1. Capture-Phase Event Blocking & Synthetic Replay
+In [`content.js`](content.js), MAILDO registers capture-phase listeners (`addEventListener(..., true)`) across `pointerdown`, `mousedown`, `pointerup`, `mouseup`, `click`, and `keydown`.
+- When a real user send gesture is detected, `blockEvent()` invokes `preventDefault()`, `stopPropagation()`, and `stopImmediatePropagation()` so the webmail framework's React/Closure listeners never fire.
+- Once the countdown reaches `0s` (or the user clicks **Send Now**), `dispatchRealSend()` temporarily registers the button inside a `WeakSet` (`bypassButtons`) and dispatches a full `PointerEvent` + `MouseEvent` sequence (`pointerdown` → `mousedown` → `pointerup` → `mouseup` → `click`) so modern webmail UIs execute their native send pipeline cleanly.
+
+### 2. Multi-Draft Queueing & Metadata Extraction
+Each compose window's Send button is tracked independently in `pendingByButton` (`Map<Element, PendingJob>`):
+- Queueing multiple drafts in parallel stacks clean, independent countdown cards in the bottom-right corner.
+- Provider-specific `extractMetadata(root)` adapters read recipient chips (`To: team@company.com, lead@company.com +3`) and the subject line to label each toast unambiguously.
+- If a user manually discards or closes a compose dialog mid-countdown, the 80ms health check detects `!document.contains(button)` and cleans up the orphaned timer automatically.
+
+### 3. Isolated Shadow DOM Countdown Toast UI
+All in-page notifications mount inside `#mailundo-toast-host` via `attachShadow({ mode: "open" })`. Complete style encapsulation guarantees zero CSS bleed into or out of complex webmail stylesheets while rendering smooth cubic-bezier entrance/exit transitions and a 60 FPS linear progress bar.
+
+### 4. Live Storage Sync & Toolbar Telemetry
+Changes made in [`popup.js`](popup.js) persist to `chrome.storage.local` and propagate instantaneously via `chrome.storage.onChanged` to both [`background.js`](background.js) (updating the toolbar badge between `#2563eb` active delay text like `15s` and `#64748b` `OFF`) and every open webmail tab — no page reload required.
+
+---
+
+## 🚀 Installation & Quickstart
+
+### Prerequisites
+- **Browser**: Google Chrome, Brave, Microsoft Edge, Arc, or any Chromium-based browser supporting **Manifest V3**.
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/harinarayana1457-cmyk/MAILDO.git
+cd MAILDO
+```
+
+### 2. Load Unpacked in Chrome
+1. Open Chrome and navigate to `chrome://extensions/`.
+2. Enable **Developer mode** using the toggle in the top-right corner.
+3. Click **Load unpacked** and select the cloned `MAILDO` directory (containing `manifest.json`).
+4. Pin **MAILDO** (`✉️`) to your Chrome toolbar for instant access to delay presets and stats.
+
+> [!TIP]
+> If you already had Gmail, Outlook, Yahoo Mail, or Proton Mail open prior to installation, refresh those tabs once so `content.js` attaches to the page.
+
+---
+
+## 🔒 Permissions & Privacy Guarantee
+
+MAILDO is engineered with a **strict minimal-privilege footprint**:
+
+| Permission / Scope | Usage in MAILDO |
+| :--- | :--- |
+| `storage` | The **only** Chrome API permission requested — stores your delay duration, provider toggles, and local Undo/Sent counters in `chrome.storage.local`. |
+| **Content Script Matches** | Scoped strictly to `mail.google.com`, `outlook.live.com`, `outlook.office.com`, `outlook.office365.com`, `mail.yahoo.com`, and `mail.proton.me`. |
+| **Zero Network Access** | **0 external API calls, 0 analytics scripts, and 0 remote servers.** Email bodies are never read, stored, or transmitted anywhere by MAILDO. |
+
+---
+
+## 📂 Project Structure
+
+```text
+MAILDO/
+├── icons/
+│   ├── icon16.png          # Toolbar & favicon 16×16 asset
+│   ├── icon32.png          # Retina toolbar 32×32 asset
+│   ├── icon48.png          # Popup header & Extensions page 48×48 asset
+│   └── icon128.png         # Chrome Web Store & brand mark (128×128)
+├── manifest.json           # Chrome Extension Manifest V3 configuration
+├── background.js           # MV3 service worker: default state init, live toolbar badge & stat counters
+├── content.js              # Capture-phase send interceptor, 4 provider adapters & Shadow DOM toast stack
+├── popup.html              # Extension toolbar settings UI & lifetime stats card
+├── popup.css               # Clean modern popup styling, switches, preset chips & range slider
+├── popup.js                # Real-time settings state sync & counter reset controller
+├── LICENSE                 # MIT License
+└── README.md               # Architecture, provider matrix & installation documentation
+```
+
+---
+
+## 🔗 Connect & Author
+
+**Harinarayana Avvari**
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Harinarayana%20Avvari-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/hari-narayana-035ba1389/)
+[![GitHub](https://img.shields.io/badge/GitHub-harinarayana1457--cmyk-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/harinarayana1457-cmyk)
+
+---
+
+## 📄 License
+
+This project is licensed under the terms of the [MIT License](LICENSE).
