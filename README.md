@@ -96,48 +96,49 @@ When you click **Send** or press `Ctrl/Cmd + Enter`, MAILDO dims the native Send
 
 ```mermaid
 flowchart TD
-    subgraph ComposeSurface["Webmail Compose DOM (Gmail · Outlook · Yahoo · Proton)"]
-        CLICK["Pointer / Mouse Click<br/>(pointerdown · mousedown · click)"]
-        KEY["Keyboard Shortcut<br/>(Ctrl+Enter · Cmd+Enter · Focused Enter/Space)"]
-        BTN["Native Webmail Send Button"]
+    subgraph Webmail["Webmail Compose Page (Gmail, Outlook, Yahoo, Proton)"]
+        TRIGGER["User Send Trigger - Click or Ctrl/Cmd+Enter"]
+        NATIVE["Native Webmail Send Handler"]
     end
 
-    subgraph Interceptor["Capture-Phase Interceptor (content.js)"]
-        ADAPTER["Provider Adapter Registry<br/>(Host Detection · Compose Root · Metadata · Schedule Exclusion)"]
-        BYPASS{"In bypassButtons<br/>WeakSet?"}
-        BLOCK["blockEvent()<br/>(preventDefault + stopImmediatePropagation)"]
-        QUEUE["Pending Job Queue (pendingByButton Map)<br/>(80ms Deadline Ticker · Button Opacity State)"]
-        GUARD["beforeunload Tab-Close Guard<br/>(Warns if pendingByButton.size > 0)"]
+    subgraph ContentScript["Capture-Phase Interceptor (content.js)"]
+        ADAPTER["Provider Adapter - Host & Send Button Detection"]
+        BYPASS{"Bypass WeakSet?"}
+        QUEUE["Block Event & Queue Job (pendingByButton Map)"]
+        GUARD["Tab-Close Guard (beforeunload)"]
+        TOAST["Shadow DOM Countdown Toast (3s-120s)"]
+        UNDO["Undo Send - Cancel & Refocus Editor"]
+        EXTEND["+10s - Extend Deadline"]
+        DISPATCH["Send Now or Timer 0s - Synthetic Click Replay"]
     end
 
-    subgraph ShadowUI["Isolated Shadow DOM Toast Stack (#mailundo-toast-host)"]
-        TOAST["Interactive Countdown Card<br/>(Recipients · Subject · Tabular Countdown · Progress Bar)"]
-        UNDO["↩ Undo Send<br/>(Cancel Timer + Refocus Draft Editor)"]
-        EXT["+10s<br/>(Extend Deadline +10,000ms)"]
-        NOW["Send Now / Timer 0s<br/>(Add to bypassButtons + Replay Pointer/Mouse Sequence)"]
+    subgraph Extension["Extension Core (MV3)"]
+        POPUP["Toolbar Settings Popup (popup.js)"]
+        STORAGE[("chrome.storage.local")]
+        WORKER["Background Service Worker (background.js)"]
+        BADGE["Live Toolbar Badge (10s / OFF)"]
     end
 
-    subgraph ExtensionCore["Popup & MV3 Background Service Worker"]
-        POP["Toolbar Settings Popup (popup.html / popup.js)<br/>(Master Switch · 3s–120s Slider · Provider Toggles · Stats)"]
-        SW["Service Worker (background.js)<br/>(Dynamic Delay/OFF Badge · INCREMENT_STAT Handler)"]
-        STORE[("chrome.storage.local<br/>enabled · delaySeconds · providers · stats")]
-    end
-
-    CLICK & KEY -->|useCapture = true| ADAPTER
+    TRIGGER -->|"Capture Phase"| ADAPTER
     ADAPTER --> BYPASS
-    BYPASS -- "No (Intercept)" --> BLOCK --> QUEUE
-    BYPASS -- "Yes (Synthetic Dispatch)" --> BTN
+    BYPASS -->|"Yes"| NATIVE
+    BYPASS -->|"No"| QUEUE
 
-    QUEUE --> TOAST
     QUEUE --> GUARD
-    TOAST --> UNDO & EXT & NOW
-    EXT --> QUEUE
-    NOW -->|dispatchRealSend()| BYPASS
+    QUEUE --> TOAST
+    TOAST --> UNDO
+    TOAST --> EXTEND
+    TOAST --> DISPATCH
 
-    POP <--> STORE
-    SW <--> STORE
-    STORE -->|storage.onChanged Live Sync| Interceptor
-    UNDO & NOW -->|INCREMENT_STAT| SW
+    EXTEND -->|"Add 10s"| QUEUE
+    DISPATCH -->|"Bypass Flag Set"| NATIVE
+
+    POPUP <-->|"Settings & Stats"| STORAGE
+    STORAGE -->|"Live Sync"| ADAPTER
+    STORAGE <--> WORKER
+    WORKER --> BADGE
+    UNDO -->|"Increment Undone"| WORKER
+    DISPATCH -->|"Increment Sent"| WORKER
 ```
 
 ---
