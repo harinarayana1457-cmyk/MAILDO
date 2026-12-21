@@ -95,50 +95,69 @@ When you click **Send** or press `Ctrl/Cmd + Enter`, MAILDO dims the native Send
 ## 🏗️ System Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Webmail["Webmail Compose Page (Gmail, Outlook, Yahoo, Proton)"]
-        TRIGGER["User Send Trigger - Click or Ctrl/Cmd+Enter"]
-        NATIVE["Native Webmail Send Handler"]
+flowchart LR
+    subgraph Input["1. Webmail Compose"]
+        direction TB
+        TRIG["Send Click or\nCtrl / Cmd + Enter"]:::trigger
+        ADAPT["Provider Adapter\nGmail · Outlook · Yahoo · Proton"]:::adapter
+        TRIG --> ADAPT
     end
 
-    subgraph ContentScript["Capture-Phase Interceptor (content.js)"]
-        ADAPTER["Provider Adapter - Host & Send Button Detection"]
-        BYPASS{"Bypass WeakSet?"}
-        QUEUE["Block Event & Queue Job (pendingByButton Map)"]
-        GUARD["Tab-Close Guard (beforeunload)"]
-        TOAST["Shadow DOM Countdown Toast (3s-120s)"]
-        UNDO["Undo Send - Cancel & Refocus Editor"]
-        EXTEND["+10s - Extend Deadline"]
-        DISPATCH["Send Now or Timer 0s - Synthetic Click Replay"]
+    subgraph Gate["2. Pre-Network Interceptor (content.js)"]
+        direction TB
+        CHK{"Bypass\nWeakSet?"}:::decision
+        QUEUE["Capture Block & Queue\nDim Button · Tab-Close Guard"]:::queue
+        TOAST["Shadow DOM Toast\n3s–120s Countdown"]:::toast
+        CHK -->|"No · Intercept"| QUEUE
+        QUEUE --> TOAST
     end
 
-    subgraph Extension["Extension Core (MV3)"]
-        POPUP["Toolbar Settings Popup (popup.js)"]
-        STORAGE[("chrome.storage.local")]
-        WORKER["Background Service Worker (background.js)"]
-        BADGE["Live Toolbar Badge (10s / OFF)"]
+    subgraph Actions["3. Toast Actions"]
+        direction TB
+        UNDO["Undo Send\nCancel & Refocus Draft"]:::undo
+        EXT["+10s\nExtend Deadline"]:::extend
+        NOW["Send Now / 0s\nSynthetic Click Replay"]:::dispatch
     end
 
-    TRIGGER -->|"Capture Phase"| ADAPTER
-    ADAPTER --> BYPASS
-    BYPASS -->|"Yes"| NATIVE
-    BYPASS -->|"No"| QUEUE
+    subgraph Output["4. Webmail Dispatch"]
+        direction TB
+        SEND(["Native Webmail Send\nEmail Transmitted"]):::sent
+    end
 
-    QUEUE --> GUARD
-    QUEUE --> TOAST
+    subgraph Core["5. Extension Core (MV3)"]
+        direction LR
+        POP["Toolbar Popup\n3s–120s · Toggles"]:::core
+        STORE[("chrome.storage.local\nSettings & Counters")]:::store
+        SW["Service Worker\nLive Badge & Stats"]:::core
+        POP <--> STORE
+        STORE <--> SW
+    end
+
+    ADAPT -->|"useCapture"| CHK
+    CHK -->|"Yes"| SEND
+
     TOAST --> UNDO
-    TOAST --> EXTEND
-    TOAST --> DISPATCH
+    TOAST --> EXT
+    TOAST --> NOW
 
-    EXTEND -->|"Add 10s"| QUEUE
-    DISPATCH -->|"Bypass Flag Set"| NATIVE
+    EXT -.->|"Add 10s"| QUEUE
+    NOW -->|"Bypass Flag"| SEND
 
-    POPUP <-->|"Settings & Stats"| STORAGE
-    STORAGE -->|"Live Sync"| ADAPTER
-    STORAGE <--> WORKER
-    WORKER --> BADGE
-    UNDO -->|"Increment Undone"| WORKER
-    DISPATCH -->|"Increment Sent"| WORKER
+    STORE -.->|"Live Config Sync"| ADAPT
+    UNDO -.->|"Undone +1"| SW
+    NOW -.->|"Sent +1"| SW
+
+    classDef trigger fill:#1e293b,stroke:#64748b,color:#f8fafc,stroke-width:1.5px
+    classDef adapter fill:#1e3a8a,stroke:#3b82f6,color:#eff6ff,stroke-width:1.5px
+    classDef decision fill:#312e81,stroke:#818cf8,color:#eef2ff,stroke-width:2px
+    classDef queue fill:#0f172a,stroke:#38bdf8,color:#e0f2fe,stroke-width:1.5px
+    classDef toast fill:#172554,stroke:#60a5fa,color:#f8fafc,stroke-width:2px
+    classDef undo fill:#7f1d1d,stroke:#ef4444,color:#fef2f2,stroke-width:2px
+    classDef extend fill:#334155,stroke:#94a3b8,color:#f1f5f9,stroke-width:1.5px
+    classDef dispatch fill:#1d4ed8,stroke:#60a5fa,color:#ffffff,stroke-width:2px
+    classDef sent fill:#14532d,stroke:#22c55e,color:#f0fdf4,stroke-width:2px
+    classDef core fill:#0f172a,stroke:#6366f1,color:#e0e7ff,stroke-width:1.5px
+    classDef store fill:#1e293b,stroke:#38bdf8,color:#e0f2fe,stroke-width:1.5px
 ```
 
 ---
