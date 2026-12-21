@@ -19,7 +19,7 @@ A lightweight, privacy-first **Chrome Manifest V3** extension that intercepts ou
 
 <br/>
 
-[Overview](#-overview) • [Supported Providers](#-supported-webmail-providers) • [System Architecture](#-system-architecture) • [Key Highlights](#-key-highlights) • [Feature Deep Dive](#-feature-deep-dive) • [Installation & Quickstart](#-installation--quickstart) • [Permissions & Privacy](#-permissions--privacy-guarantee) • [Project Structure](#-project-structure) • [Connect & Author](#-connect--author)
+[Overview](#-overview) • [Screenshots](#-screenshots) • [Supported Providers](#-supported-webmail-providers) • [System Architecture](#-system-architecture) • [Key Highlights](#-key-highlights) • [Feature Deep Dive](#-feature-deep-dive) • [Installation & Quickstart](#-installation--quickstart) • [Permissions & Privacy](#-permissions--privacy-guarantee) • [Project Structure](#-project-structure) • [Connect & Author](#-connect--author)
 
 ---
 
@@ -34,6 +34,19 @@ Built-in webmail "Undo Send" features are inconsistent across providers — capp
 **MAILDO** enforces a universal, **pre-network safety gate** right inside the browser DOM:
 - By capturing click, pointer, and keyboard (`Ctrl+Enter` / `Cmd+Enter`) send triggers in the **DOM capture phase**, MAILDO halts dispatch *before* the webmail application fires any network request.
 - Your original compose window stays open, intact, and editable — clicking **↩ Undo Send** cancels the timer and immediately returns cursor focus to your draft body so you can fix a missing attachment, typo, or wrong recipient in seconds.
+
+---
+
+## 📸 Screenshots
+
+### Toolbar Settings Popup
+<img src="screenshots/popup-settings.png" alt="MAILDO Settings Popup" width="320" />
+
+### Interactive Countdown Toast in Gmail (`Undo Send` · `+10s` · `Send Now`)
+<img src="screenshots/countdown-toast.png" alt="MAILDO Countdown Toast in Gmail" width="640" />
+
+### Send Cancelled Confirmation
+<img src="screenshots/undo-confirmation.png" alt="MAILDO Send Cancelled Confirmation" width="640" />
 
 ---
 
@@ -176,6 +189,10 @@ MAILDO/
 │   ├── icon32.png          # Retina toolbar 32×32 asset
 │   ├── icon48.png          # Popup header & Extensions page 48×48 asset
 │   └── icon128.png         # Chrome Web Store & brand mark (128×128)
+├── screenshots/
+│   ├── popup-settings.png      # Toolbar settings popup screenshot
+│   ├── countdown-toast.png     # Live countdown toast screenshot in Gmail
+│   └── undo-confirmation.png   # Send cancelled confirmation toast screenshot
 ├── manifest.json           # Chrome Extension Manifest V3 configuration
 ├── background.js           # MV3 service worker: default state init, live toolbar badge & stat counters
 ├── content.js              # Capture-phase send interceptor, 4 provider adapters & Shadow DOM toast stack
